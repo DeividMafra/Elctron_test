@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu Executable App</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Left Sidebar Menu -->
+        <div class="sidebar">
+            <h2 class="sidebar-title">Menu</h2>
+            <ul class="menu-list">
+                <li class="menu-item" data-exe="C:\Local\GJCWIN\SBBWIN.EXE" data-args='["C:\\Local\\GJCWIN\\DATA\\JONAS.INI", "GJC00"]'>
+                    <span class="menu-icon">📁</span>
+                    <span class="menu-text">JCM</span>
+                </li>
+                <li class="menu-item" data-exe="C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE" data-args='[]'>
+                    <span class="menu-icon">📄</span>
+                    <span class="menu-text">Word</span>
+                </li>
+                <li class="menu-item" data-exe="C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE" data-args='[]'>
+                    <span class="menu-icon">📊</span>
+                    <span class="menu-text">Excel</span>
+                </li>
+                <li class="menu-item" data-exe="C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe" data-args='[]'>
+                    <span class="menu-icon">📕</span>
+                    <span class="menu-text">Acrobat Reader</span>
+                </li>
+                <li class="menu-item" data-exe="C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" data-args='[]'>
+                    <span class="menu-icon">🌐</span>
+                    <span class="menu-text">Microsoft Edge</span>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Right Side Content Area -->
+        <div class="content-area">
+            <!-- Tab Bar -->
+            <div class="tab-bar" id="tabBar">
+                <!-- Tabs will be dynamically added here -->
+            </div>
+
+            <!-- Tab Content Area -->
+            <div class="tab-content" id="tabContent">
+                <div class="welcome-message">
+                    <h1>Welcome</h1>
+                    <p>Click on a menu item to open a program in a new tab.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="renderer.js"></script>
+</body>
+</html>
