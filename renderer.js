@@ -1,7 +1,5 @@
-const { ipcRenderer } = require('electron');
-
 let tabCounter = 0;
-let tabs = new Map(); // Map to store tab data: tabId -> { exePath, args, title, element }
+let tabs = new Map(); // Map to store tab data: tabId -> { url, title, element, webview }
 
 // Initialize menu items
 document.addEventListener('DOMContentLoaded', () => {
@@ -14,28 +12,21 @@ document.addEventListener('DOMContentLoaded', () => {
             // Add active class to clicked item
             item.classList.add('active');
             
-            // Get the executable path and arguments from data attributes
-            const exePath = item.getAttribute('data-exe');
-            const argsJson = item.getAttribute('data-args') || '[]';
-            let args = [];
-            try {
-                args = JSON.parse(argsJson);
-            } catch (e) {
-                console.error('Error parsing args:', e);
-            }
+            // Get the URL from data attribute
+            const url = item.getAttribute('data-url');
             const title = item.querySelector('.menu-text').textContent;
             
-            // Open or focus tab for this program
-            openTab(title, exePath, args);
+            // Open or focus tab for this webview
+            openTab(title, url);
         });
     });
 });
 
-function openTab(title, exePath, args = []) {
-    // Check if tab already exists for this program
+function openTab(title, url) {
+    // Check if tab already exists for this URL
     let existingTab = null;
     tabs.forEach((tabData, tabId) => {
-        if (tabData.exePath === exePath && JSON.stringify(tabData.args) === JSON.stringify(args)) {
+        if (tabData.url === url) {
             existingTab = tabId;
         }
     });
@@ -66,18 +57,32 @@ function openTab(title, exePath, args = []) {
         <span class="tab-close" data-tab-id="${tabId}">×</span>
     `;
     
-    // Create tab panel
+    // Create tab panel with webview
     const tabPanel = document.createElement('div');
     tabPanel.className = 'tab-panel';
     tabPanel.id = `tab-panel-${tabId}`;
-    tabPanel.innerHTML = `
-        <div class="tab-panel-content">
-            <div class="program-status loading">
-                <div class="status-icon">⏳</div>
-                <div class="status-message">Launching ${title}...</div>
-            </div>
+    
+    // Create webview element
+    const webview = document.createElement('webview');
+    webview.id = `webview-${tabId}`;
+    webview.src = url;
+    webview.setAttribute('allowpopups', 'true');
+    webview.setAttribute('webpreferences', 'contextIsolation=no,nodeIntegration=yes');
+    webview.style.width = '100%';
+    webview.style.height = '100%';
+    
+    // Create loading indicator
+    const loadingDiv = document.createElement('div');
+    loadingDiv.className = 'webview-loading';
+    loadingDiv.innerHTML = `
+        <div class="program-status loading">
+            <div class="status-icon">⏳</div>
+            <div class="status-message">Loading ${title}...</div>
         </div>
     `;
+    
+    tabPanel.appendChild(loadingDiv);
+    tabPanel.appendChild(webview);
     
     // Add to DOM
     tabBar.appendChild(tabButton);
@@ -85,11 +90,11 @@ function openTab(title, exePath, args = []) {
     
     // Store tab data
     tabs.set(tabId, {
-        exePath: exePath,
-        args: args,
+        url: url,
         title: title,
         element: tabButton,
-        panel: tabPanel
+        panel: tabPanel,
+        webview: webview
     });
     
     // Set as active
@@ -105,8 +110,28 @@ function openTab(title, exePath, args = []) {
         }
     });
     
-    // Launch the executable
-    launchExecutable(exePath, args, tabId, title);
+    // Handle webview events
+    webview.addEventListener('did-finish-load', () => {
+        const loadingDiv = tabPanel.querySelector('.webview-loading');
+        if (loadingDiv) {
+            loadingDiv.style.display = 'none';
+        }
+    });
+    
+    webview.addEventListener('did-fail-load', (event) => {
+        const loadingDiv = tabPanel.querySelector('.webview-loading');
+        if (loadingDiv) {
+            loadingDiv.innerHTML = `
+                <div class="program-status error">
+                    <div class="status-icon">✗</div>
+                    <div class="status-message">Failed to load ${title}</div>
+                    <div style="margin-top: 10px; font-size: 12px; color: #7f8c8d;">
+                        Error: ${event.errorDescription || 'Unknown error'}
+                    </div>
+                </div>
+            `;
+        }
+    });
 }
 
 function switchToTab(tabId) {
@@ -121,12 +146,27 @@ function switchToTab(tabId) {
     if (tabButton && tabPanel) {
         tabButton.classList.add('active');
         tabPanel.classList.add('active');
+        
+        // Focus the webview when tab becomes active
+        const tabData = tabs.get(tabId);
+        if (tabData && tabData.webview) {
+            tabData.webview.focus();
+        }
     }
 }
 
 function closeTab(tabId) {
     const tabData = tabs.get(tabId);
     if (!tabData) return;
+    
+    // Destroy webview before removing
+    if (tabData.webview) {
+        try {
+            tabData.webview.remove();
+        } catch (e) {
+            console.error('Error removing webview:', e);
+        }
+    }
     
     // Remove from DOM
     tabData.element.remove();
@@ -150,48 +190,3 @@ function closeTab(tabId) {
         }
     }
 }
-
-function launchExecutable(exePath, args, tabId, title) {
-    // Launch via IPC with predefined path and arguments
-    ipcRenderer.send('launch-exe', { exePath: exePath, args: args, tabId: tabId });
-}
-
-function updateTabStatus(tabId, status, message) {
-    const tabData = tabs.get(tabId);
-    if (!tabData) return;
-    
-    const panelContent = tabData.panel.querySelector('.tab-panel-content');
-    let statusClass = 'loading';
-    let icon = '⏳';
-    
-    if (status === 'success') {
-        statusClass = 'success';
-        icon = '✓';
-    } else if (status === 'error') {
-        statusClass = 'error';
-        icon = '✗';
-    }
-    
-    panelContent.innerHTML = `
-        <div class="program-status ${statusClass}">
-            <div class="status-icon">${icon}</div>
-            <div class="status-message">${message}</div>
-            <div style="margin-top: 20px; font-size: 14px; color: #7f8c8d;">
-                Program: ${tabData.exePath}
-                ${tabData.args && tabData.args.length > 0 ? '<br>Arguments: ' + tabData.args.join(' ') : ''}
-            </div>
-        </div>
-    `;
-}
-
-// Listen for IPC responses
-ipcRenderer.on('exe-launched', (event, { tabId, success, error }) => {
-    const tabData = tabs.get(tabId);
-    if (!tabData) return;
-    
-    if (success) {
-        updateTabStatus(tabId, 'success', `${tabData.title} launched successfully`);
-    } else {
-        updateTabStatus(tabId, 'error', `Failed to launch: ${error || 'Unknown error'}`);
-    }
-});
